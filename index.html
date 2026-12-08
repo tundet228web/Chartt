@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>John's Market Theory Lab</title>
+<style>
+:root{--bg:#0b1020;--panel:#121a2d;--panel2:#18233a;--line:#293653;--text:#edf3ff;--muted:#9eacc7;--green:#27d69b;--red:#ff647c;--gold:#f4c66a;--blue:#71a7ff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 system-ui,-apple-system,Segoe UI,sans-serif}
+header{padding:22px 18px 14px;max-width:1200px;margin:auto}
+h1{font-size:clamp(23px,4vw,34px);margin:0 0 5px}header p{color:var(--muted);margin:0}
+main{max-width:1200px;margin:auto;padding:0 14px 30px;display:grid;grid-template-columns:minmax(0,1.7fr) minmax(290px,1fr);gap:14px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:15px;min-width:0}
+.panel h2{font-size:16px;margin:0 0 12px}
+.chartwrap{position:relative;height:390px;background:#0d1425;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+canvas{width:100%;height:100%;display:block}
+.legend{display:flex;gap:14px;flex-wrap:wrap;color:var(--muted);font-size:12px;margin:10px 0}
+.dot{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px}
+.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.metric{background:var(--panel2);padding:10px;border-radius:10px}
+.metric small{display:block;color:var(--muted);font-size:11px}.metric strong{font-size:18px}
+.controls{display:grid;gap:12px}
+.control{background:var(--panel2);padding:11px;border-radius:10px}
+.control label{display:flex;justify-content:space-between;gap:10px;font-weight:600}
+.control output{color:var(--gold);font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--blue);margin:10px 0 0}
+select,button{background:#202e4a;color:var(--text);border:1px solid #3a4d70;border-radius:9px;padding:10px;font:inherit}
+button{cursor:pointer;font-weight:650}button:hover{filter:brightness(1.15)}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.primary{background:#245d56;border-color:#2b8b78}.danger{background:#5b2c3c;border-color:#8d4058}
+.status{padding:12px;border-radius:10px;background:#0e1729;border:1px solid var(--line);margin-top:12px}
+.status strong{display:block;margin-bottom:3px}.status p{margin:0;color:var(--muted)}
+.bagbar{height:12px;background:#26334d;border-radius:20px;overflow:hidden;margin-top:8px}
+.bagfill{height:100%;width:40%;background:linear-gradient(90deg,var(--blue),var(--gold));transition:width .25s}
+.log{height:190px;overflow:auto;background:#0d1425;border:1px solid var(--line);border-radius:10px;padding:9px;font-size:12px}
+.log p{margin:0;padding:7px 3px;border-bottom:1px solid #202c43;color:#cbd6eb}.log p:last-child{border:0}
+.note{color:var(--muted);font-size:12px;margin:10px 0 0}
+.explain{grid-column:1/-1}
+.rules{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.rule{background:var(--panel2);border-radius:10px;padding:12px}.rule b{display:block;margin-bottom:5px}.rule span{color:var(--muted);font-size:12px}
+@media(max-width:850px){main{grid-template-columns:1fr}.explain{grid-column:auto}.chartwrap{height:320px}.rules{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <h1>John's Market Theory Lab</h1>
+  <p>An interactive sandbox for testing your buyers–John–sellers market model.</p>
+</header>
+<main>
+<section class="panel">
+  <h2>Market chart — simulated candles</h2>
+  <div class="chartwrap"><canvas id="chart"></canvas></div>
+  <div class="legend">
+    <span><i class="dot" style="background:#27d69b"></i>Bullish candle</span>
+    <span><i class="dot" style="background:#ff647c"></i>Bearish candle</span>
+    <span><i class="dot" style="background:#27d69b"></i>Demand zone</span>
+    <span><i class="dot" style="background:#ff647c"></i>Supply zone</span>
+    <span><i class="dot" style="background:#f4c66a"></i>John / current price</span>
+  </div>
+  <div class="metrics">
+    <div class="metric"><small>SIMULATED PRICE</small><strong id="price">100.00</strong></div>
+    <div class="metric"><small>JOHN'S BAG</small><strong id="bagMetric">40%</strong></div>
+    <div class="metric"><small>MARKET BIAS</small><strong id="bias">Balanced</strong></div>
+  </div>
+  <div class="status" aria-live="polite">
+    <strong id="statusTitle">John is waiting at the demand zone</strong>
+    <p id="statusText">Press “Next step” to move the simulation forward.</p>
+    <div class="bagbar"><div class="bagfill" id="bagFill"></div></div>
+  </div>
+</section>
+
+<aside class="panel">
+  <h2>Set the market conditions</h2>
+  <div class="controls">
+    <div class="control">
+      <label for="bag">John's bag fullness <output id="bagOut">40%</output></label>
+      <input id="bag" type="range" min="0" max="100" value="40">
+    </div>
+    <div class="control">
+      <label for="buy">Buyer pressure <output id="buyOut">60%</output></label>
+      <input id="buy" type="range" min="0" max="100" value="60">
+    </div>
+    <div class="control">
+      <label for="sell">Seller pressure <output id="sellOut">40%</output></label>
+      <input id="sell" type="range" min="0" max="100" value="40">
+    </div>
+    <div class="control">
+      <label for="demand">Demand zone strength <output id="demandOut">55%</output></label>
+      <input id="demand" type="range" min="0" max="100" value="55">
+    </div>
+    <div class="control">
+      <label for="supply">Supply zone strength <output id="supplyOut">75%</output></label>
+      <input id="supply" type="range" min="0" max="100" value="75">
+    </div>
+    <div class="control">
+      <label for="mode">Starting scenario</label>
+      <select id="mode">
+        <option value="auto">Auto — use pressure and zone strength</option>
+        <option value="bull">Bullish — buyers stronger</option>
+        <option value="bear">Bearish — sellers stronger</option>
+      </select>
+    </div>
+    <div class="actions">
+      <button class="primary" id="step">Next step</button>
+      <button id="run">▶ Auto run</button>
+      <button id="pause">Ⅱ Pause</button>
+      <button class="danger" id="reset">Reset simulation</button>
+    </div>
+  </div>
+  <p class="note">All values here are model inputs, not live exchange measurements. Adjust them to explore your rules.</p>
+</aside>
+
+<section class="panel">
+  <h2>John's activity log</h2>
+  <div class="log" id="log" aria-live="polite"></div>
+</section>
+
+<section class="panel">
+  <h2>What the simulation is applying</h2>
+  <div class="rules">
+    <div class="rule"><b>1. Collect orders</b><span>At demand, John collects simulated buy-side orders. At supply, he collects simulated sell-side orders. Collection raises the bag percentage.</span></div>
+    <div class="rule"><b>2. Test the zone</b><span>If pressure is strong enough against a zone, the model can break through it. Stronger opposing pressure makes a break less likely.</span></div>
+    <div class="rule"><b>3. Liquidity sweep</b><span>At a zone sweep, a full bag makes John reverse in this theory. A not-full bag makes him continue through the zone; the model reduces bag fullness to represent stop-outs/value erosion.</span></div>
+  </div>
+  <p class="note"><b>Important:</b> This is a rule-based illustration of your hypothesis, not a factual description of all crypto orders. Real stop-loss execution, order flow, and liquidity are more complex. The chart is generated simulation data, not a live BTC/ETH price chart.</p>
+</section>
+</main>
+<script>
+(() => {
+ const $=id=>document.getElementById(id);
+ const controls=['bag','buy','sell','demand','supply'];
+ controls.forEach(id=>$(id).addEventListener('input',()=>{
+   $(id+'Out').textContent=$(id).value+'%';
+   if(id==='bag'){state.bag=+$(id).value;updateUI();}
+ }));
+ const canvas=$('chart'),ctx=canvas.getContext('2d');
+ let state, timer=null, candles=[];
+ const rand=(a,b)=>a+Math.random()*(b-a);
+ function fresh(){
+   state={price:100,bag:+$('bag').value,direction:'up',at:'demand',step:0};
+   candles=[];
+   let p=100;
+   for(let i=0;i<44;i++){let o=p,c=o+rand(-1.5,1.5);candles.push({o,h:Math.max(o,c)+rand(.2,1),l:Math.min(o,c)-rand(.2,1),c});p=c;}
+   state.price=p;
+   $('log').innerHTML='';
+   log('Simulation reset. John begins near the demand side.');
+   updateUI();draw();
+   $('statusTitle').textContent='John is waiting at the demand zone';
+   $('statusText').textContent='Press “Next step” to move the simulation forward.';
+ }
+ function log(s){let p=document.createElement('p');p.textContent='Step '+state.step+': '+s;$('log').prepend(p);}
+ function getPressures(){
+   let b=+$('buy').value, s=+$('sell').value, mode=$('mode').value;
+   if(mode==='bull') b=Math.max(b,s+20);
+   if(mode==='bear') s=Math.max(s,b+20);
+   return {b,s};
+ }
+ function addCandle(delta){
+   let o=state.price,c=o+delta;
+   candles.push({o,h:Math.max(o,c)+rand(.15,.65),l:Math.min(o,c)-rand(.15,.65),c});
+   if(candles.length>60)candles.shift();
+   state.price=c;
+ }
+ function step(){
+   state.step++;
+   let {b,s}=getPressures(), demand=+$('demand').value,supply=+$('supply').value;
+   let full=state.bag>=90, nearlyEmpty=state.bag<=8;
+   let title='',msg='',event='';
+   if(state.at==='demand'){
+     let collected= Math.max(4,Math.round((b/100)*12));
+     state.bag=Math.min(100,state.bag+collected);
+     title='John is collecting buy-side orders';
+     msg='At demand, simulated buying orders are added to the bag.';
+     event='John collects '+collected+'% simulated buy-side orders at demand.';
+     if(full){state.direction='up';state.at='toSupply';}
+     else if(b>s+demand*.25){state.direction='up';state.at='toSupply';}
+     else {addCandle(-rand(.2,.8));event+=' Buyer pressure is not strong enough yet; price stays around demand.';}
+   } else if(state.at==='supply'){
+     let collected=Math.max(4,Math.round((s/100)*12));
+     state.bag=Math.min(100,state.bag+collected);
+     title='John is collecting sell-side orders';
+     msg='At supply, simulated selling orders are added to the bag.';
+     event='John collects '+collected+'% simulated sell-side orders at supply.';
+     if(full){state.direction='down';state.at='toDemand';}
+     else if(s>b+demand*.25){state.direction='down';state.at='toDemand';}
+     else {addCandle(rand(.2,.8));event+=' Seller pressure is not strong enough yet; price stays around supply.';}
+   } else if(state.at==='toSupply'){
+     let net=b-s, zonePower=supply;
+     let canBreak=net>zonePower*.45;
+     if(full){
+       addCandle(-rand(1.2,2.2));state.bag=Math.max(0,state.bag-18);state.at='toDemand';
+       title='Bag full — John reverses from supply';
+       msg='Under your rule, a full bag causes a reversal instead of continuing above the zone.';
+       event='Liquidity at/above supply is swept while the bag is full. John reverses toward demand.';
+     } else if(canBreak){
+       addCandle(rand(1.1,2.4));state.bag=Math.max(0,state.bag-10);
+       title='Buy pressure breaks the supply zone';
+       msg='Buyer pressure is strong enough to overcome the configured supply strength.';
+       event='Price breaks through supply. The model reduces bag fullness as stop-outs/value erosion are triggered.';
+       if(state.price>105){state.at='supply';}
+     } else {
+       addCandle(rand(.4,1.1));state.bag=Math.min(100,state.bag+5);
+       title='John moves toward supply';
+       msg='Price advances, but the supply zone is still holding.';
+       event='John moves toward supply; the zone has not broken yet.';
+       if(state.price>104)state.at='supply';
+     }
+   } else if(state.at==='toDemand'){
+     let net=s-b, zonePower=demand;
+     let canBreak=net>zonePower*.45;
+     if(full){
+       addCandle(rand(1.2,2.2));state.bag=Math.max(0,state.bag-18);state.at='toSupply';
+       title='Bag full — John reverses from demand';
+       msg='Under your rule, a full bag causes a reversal instead of continuing below the zone.';
+       event='Liquidity at/below demand is swept while the bag is full. John reverses toward supply.';
+     } else if(canBreak){
+       addCandle(-rand(1.1,2.4));state.bag=Math.max(0,state.bag-10);
+       title='Sell pressure breaks the demand zone';
+       msg='Seller pressure is strong enough to overcome the configured demand strength.';
+       event='Price breaks through demand. The model reduces bag fullness as stop-outs/value erosion are triggered.';
+       if(state.price<95)state.at='demand';
+     } else {
+       addCandle(-rand(.4,1.1));state.bag=Math.min(100,state.bag+5);
+       title='John moves toward demand';
+       msg='Price declines, but the demand zone is still holding.';
+       event='John moves toward demand; the zone has not broken yet.';
+       if(state.price<96)state.at='demand';
+     }
+   }
+   state.bag=Math.max(0,Math.min(100,state.bag));
+   $('statusTitle').textContent=title;$('statusText').textContent=msg;
+   log(event);updateUI();draw();
+ }
+ function updateUI(){
+   $('bag').value=Math.round(state.bag);$('bagOut').textContent=Math.round(state.bag)+'%';
+   $('bagMetric').textContent=Math.round(state.bag)+'%';
+   $('bagFill').style.width=state.bag+'%';
+   $('price').textContent=state.price.toFixed(2);
+   let {b,s}=getPressures();$('bias').textContent=b>s?'Bullish':s>b?'Bearish':'Balanced';
+ }
+ function draw(){
+   let rect=canvas.getBoundingClientRect(),dpr=window.devicePixelRatio||1;
+   canvas.width=Math.max(1,Math.floor(rect.width*dpr));canvas.height=Math.max(1,Math.floor(rect.height*dpr));
+   ctx.setTransform(dpr,0,0,dpr,0,0);
+   let w=rect.width,h=rect.height;
+   ctx.clearRect(0,0,w,h);
+   let vals=candles.flatMap(c=>[c.h,c.l]);let min=Math.min(...vals)-2,max=Math.max(...vals)+2;
+   const y=v=>h-25-(v-min)/(max-min)*(h-50);
+   const x=i=>40+i*(w-55)/Math.max(1,candles.length-1);
+   ctx.strokeStyle='#1d2a43';ctx.lineWidth=1;
+   for(let i=0;i<5;i++){let yy=20+i*(h-45)/4;ctx.beginPath();ctx.moveTo(35,yy);ctx.lineTo(w-8,yy);ctx.stroke();}
+   // zones
+   function zone(low,high,color,label){let top=y(high),bottom=y(low);ctx.fillStyle=color;ctx.fillRect(35,top,w-43,bottom-top);ctx.fillStyle='#dce5f7';ctx.font='11px system-ui';ctx.fillText(label,42,top+13);}
+   zone(min+1,min+3,'rgba(39,214,155,.13)','DEMAND ZONE');
+   zone(max-3,max-1,'rgba(255,100,124,.13)','SUPPLY ZONE');
+   candles.forEach((c,i)=>{
+     let xx=x(i),up=c.c>=c.o,col=up?'#27d69b':'#ff647c';
+     ctx.strokeStyle=col;ctx.lineWidth=1.3;ctx.beginPath();ctx.moveTo(xx,y(c.h));ctx.lineTo(xx,y(c.l));ctx.stroke();
+     ctx.fillStyle=col;let top=Math.min(y(c.o),y(c.c)),bh=Math.max(2,Math.abs(y(c.o)-y(c.c)));
+     ctx.fillRect(xx-3,top,6,bh);
+   });
+   let py=y(state.price);ctx.setLineDash([5,4]);ctx.strokeStyle='#f4c66a';ctx.beginPath();ctx.moveTo(35,py);ctx.lineTo(w-5,py);ctx.stroke();ctx.setLineDash([]);
+   ctx.fillStyle='#f4c66a';ctx.font='12px system-ui';ctx.fillText('JOHN / '+state.price.toFixed(2),w-112,Math.max(13,py-7));
+ }
+ $('step').addEventListener('click',step);
+ $('run').addEventListener('click',()=>{if(timer)return;timer=setInterval(step,1100);});
+ $('pause').addEventListener('click',()=>{clearInterval(timer);timer=null;});
+ $('reset').addEventListener('click',()=>{clearInterval(timer);timer=null;fresh();});
+ window.addEventListener('resize',draw);
+ fresh();
+})();
+</script>
+</body>
+</html>
